@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Epic ClinDoc Review: Click-by-Click Simulation</title>
+<style>
+:root{--navy:#102a56;--navy2:#0b1d3d;--gold:#f6ad00;--ink:#14213d;--mute:#4a5568;--bg:#eef2f8;--card:#fff;--line:#cfd8e6;--ok:#176b3a;--bad:#b3261e}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;overflow:hidden;font-size:15px}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--navy);outline-offset:2px;box-shadow:0 0 0 6px var(--gold)}
+header{background:linear-gradient(135deg,var(--navy2),var(--navy));color:#fff;padding:10px 22px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;border-bottom:4px solid var(--gold)}
+header h1{margin:0;font-size:17px;font-weight:700}
+header .sub{font-size:12.5px;color:#dbe5f5}
+.tabs{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+.tab{border:2px solid #fff;background:transparent;color:#fff;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;cursor:pointer}
+.tab[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:var(--navy2)}
+.tab .ck{margin-left:6px}
+.wrap{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;padding:14px 18px}
+.stagebox{min-height:0;display:flex;flex-direction:column;gap:8px}
+.stage{position:relative;width:100%;background:#000;border:3px solid var(--navy);border-radius:10px;overflow:hidden;aspect-ratio:1116/600;max-height:100%;margin:0 auto;cursor:crosshair;user-select:none}
+.stage img{width:100%;height:100%;display:block;pointer-events:none}
+.hot{position:absolute;border:3px solid var(--gold);border-radius:6px;box-shadow:0 0 0 2px var(--navy),0 0 18px 4px rgba(246,173,0,.8);animation:pulse 1.2s infinite;pointer-events:none}
+@keyframes pulse{50%{box-shadow:0 0 0 2px var(--navy),0 0 4px 0 rgba(246,173,0,.4)}}
+.ripple{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:3px solid;pointer-events:none;animation:rip .6s forwards}
+.ripple.ok{border-color:#2fb36b;background:rgba(47,179,107,.35)}
+.ripple.bad{border-color:#e0453a;background:rgba(224,69,58,.3)}
+@keyframes rip{to{transform:scale(2.2);opacity:0}}
+.overlay{position:absolute;inset:0;background:rgba(11,29,61,.92);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:28px;gap:12px}
+.overlay h2{margin:0;font-size:26px}
+.overlay p{margin:0;max-width:640px;line-height:1.55;font-size:15.5px}
+.overlay .pt{background:var(--gold);color:var(--navy2);font-weight:700;border-radius:999px;padding:3px 14px;font-size:13px}
+.btn{background:var(--gold);color:var(--navy2);border:2px solid var(--navy2);border-radius:999px;padding:10px 22px;font-weight:700;font-size:15px;cursor:pointer}
+.btn:hover{background:#ffc43d}
+.btn.ghost{background:#fff;color:var(--navy)}
+.bar{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--mute)}
+.prog{flex:1;height:10px;background:#d5deec;border-radius:99px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--navy);width:0;transition:width .3s}
+.panel{background:var(--card);border:2px solid var(--navy);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px;overflow:auto;min-height:0}
+.badge{display:inline-block;background:var(--navy);color:#fff;border-radius:999px;padding:2px 12px;font-size:12.5px;font-weight:700}
+.panel h2{margin:4px 0 0;font-size:20px;line-height:1.2}
+.do{font-size:16px;line-height:1.5;font-weight:600}
+.tip{background:#fff6dd;border-left:5px solid var(--gold);padding:10px 12px;border-radius:6px;font-size:14px;line-height:1.55}
+.tip b{display:block;margin-bottom:2px;font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--navy)}
+.quiz{background:#e5edfb;border-left:5px solid var(--navy);padding:8px 12px;border-radius:6px;font-size:14px;font-weight:600}
+.fb{min-height:44px;font-weight:700;font-size:14.5px;line-height:1.45}
+.fb.ok{color:var(--ok)}.fb.bad{color:var(--bad)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
+.mode{display:flex;align-items:center;gap:8px;font-size:13.5px}
+.mode input{width:18px;height:18px}
+@media(max-width:980px){body{overflow:auto}.wrap{grid-template-columns:1fr;display:flex;flex-direction:column}.panel{min-height:0}}
+@media(prefers-reduced-motion:reduce){.hot,.ripple{animation:none}}
+</style></head>
+<body>
+<header>
+ <div><h1>Epic ClinDoc Review: Click-by-Click Simulation</h1><div class="sub">Training environment walkthrough for trainers</div></div>
+ <div class="tabs" id="tabs" role="group" aria-label="Scenarios"></div>
+</header>
+<div class="wrap">
+ <div class="stagebox">
+  <div class="stage" id="stage" aria-label="Simulated Epic screen"><img id="shot" alt=""><div id="hot"></div><div id="ov"></div></div>
+  <div class="bar"><span id="stepno"></span><div class="prog"><i id="pbar"></i></div><span id="pct"></span></div>
+ </div>
+ <aside class="panel" id="panel" aria-live="polite"></aside>
+</div>
+<script>
+var S=[
+ {
+  "id": "blood",
+  "title": "Blood Administration",
+  "patient": "Carter Anjou",
+  "intro": "Document a blood transfusion in the training environment: acknowledge the orders, release the product, document vitals and pre-transfusion questions, start the transfusion with a dual sign-off, then stop it and confirm it in the summary. The scenario is 100 mL over one hour. Treat the screens as a recording of a trainer walkthrough: some training quirks are noted along the way.",
+  "steps": [
+   {
+    "frame": "a01",
+    "rect": [
+     176,
+     238,
+     520,
+     46
+    ],
+    "title": "Open the patient chart",
+    "do": "Double-click Carter Anjou in My Patients to open the chart.",
+    "tip": "",
+    "alts": [],
+    "kind": "dbl",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "b01",
+    "rect": [
+     2,
+     399,
+     128,
+     14
+    ],
+    "title": "Open Acknowledge Orders",
+    "do": "In the left sidebar, click Acknowledge Orders (10+).",
+    "tip": "Your call as the trainer: either highlight which orders to acknowledge, or have a group that needs more hand-holding acknowledge all of them. It does not change the scenario.",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "a03",
+    "rect": [
+     283,
+     394,
+     145,
+     11
+    ],
+    "title": "Review an order's comments",
+    "do": "Click the order name Hold Transfusion and Notify Physician if to read its comments.",
+    "tip": "The comments explain why a nurse would hold the transfusion and contact the provider. Make sure learners know they can click an individual order to see this.",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "a03",
+    "rect": [
+     843,
+     202,
+     82,
+     12
+    ],
+    "title": "Acknowledge the orders",
+    "do": "Click Acknowledge New for each order, or click Acknowledge All New.",
+    "tip": "The orders to acknowledge are Type and Screen, Prepare RBC, Transfuse RBC, Continuous Pulse Oximetry, and the diphenhydramine (Benadryl) order if there was a true reaction.",
+    "alts": [
+     [
+      853,
+      447,
+      70,
+      11
+     ],
+     [
+      853,
+      459,
+      70,
+      11
+     ],
+     [
+      853,
+      470,
+      70,
+      11
+     ]
+    ],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "a03",
+    "rect": [
+     886,
+     492,
+     62,
+     18
+    ],
+    "title": "Close the window",
+    "do": "Click Close.",
+    "tip": "",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "a05",
+    "rect": [
+     368,
+     62,
+     70,
+     16
+    ],
+    "title": "Open Flowsheets",
+    "do": "Click the Flowsheets activity.",
+    "tip": "Anything to do with transfusions is documented in Flowsheets.",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "b03",
+    "rect": [
+     577,
+     128,
+     46,
+     14
+    ],
+    "title": "Open the Transfusion tab",
+    "do": "Click the Transfusion tab.",
+    "tip": "In the training scenario the tab is already there. If it is not, use the search box on the right to find the Transfusion flowsheet. You can also wrench it in so it stays available.",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "a07",
+    "rect": [
+     147,
+     162,
+     122,
+     14
+    ],
+    "title": "Open the Transfusion Report",
+    "do": "On the left, click Transfusion Report.",
+    "tip": "Release the blood product first, then document. It is easier to keep track of which section you are in. The links at the top of the report (Blood Product Transfusion/Transfusion Reaction and Code Crimson) are tip sheets learners can reach if a reaction happens.",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "a09",
+    "rect": [
+     445,
+     275,
+     30,
+     12
+    ],
+    "title": "Release the blood product",
+    "do": "Click Release next to Transfuse RBC: 2 Units.",
+    "tip": "The ideal state is 0 of 2 released. If someone releases two products within five seconds of each other, the system errors and asks them to wait five seconds. After release there is a short delay while paperwork prints for the blood bank. Disregard the extra blood product that already shows as released. It is a known training issue.",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "a10",
+    "rect": [
+     886,
+     513,
+     58,
+     20
+    ],
+    "title": "Close the report",
+    "do": "Click Close.",
+    "tip": "",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "a11",
+    "rect": [
+     318,
+     104,
+     52,
+     14
+    ],
+    "title": "Insert a column",
+    "do": "Click Insert Col.",
+    "tip": "The scenario is 100 mL over one hour, and nobody will sit and wait an hour. Use the Insert Col function from earlier in training to back-chart the start at 0930.",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "a12",
+    "rect": [
+     577,
+     427,
+     56,
+     18
+    ],
+    "title": "Set the time and accept",
+    "do": "Type 0930 in the Time field, then click Accept.",
+    "tip": "",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "a13",
+    "rect": [
+     538,
+     211,
+     138,
+     11
+    ],
+    "title": "Enter the vitals",
+    "do": "Click the Blood Pressure cell in the 0930 column and enter the vitals: 120/80, temperature 98.5, source Oral, pulse 55, respirations 18.",
+    "tip": "Vitals entered here pull into the administration window, so learners do not need to enter them twice. Only document arterial line values if the patient has an arterial line. How often vitals are taken is an operational decision, not part of this class.",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "a15",
+    "rect": [
+     884,
+     186,
+     36,
+     10
+    ],
+    "title": "Answer the pre-transfusion questions",
+    "do": "The three questions are previous transfusion (No), pre-meds given (No), and informed consent obtained. Click Yes for Informed Consent Obtained.",
+    "tip": "To challenge learners, ask where they would confirm the signed consent in Epic. The answer is Chart Review, Media tab. It is not in the training environment, so only mention it as real-world context.",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "a17",
+    "rect": [
+     137,
+     103,
+     30,
+     14
+    ],
+    "title": "File the data",
+    "do": "Click File.",
+    "tip": "In training you must file so the data pulls into the administration window. In the real world learners do not need to file this step. Whether to mention that is up to you.",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "a19",
+    "rect": [
+     617,
+     507,
+     14,
+     13
+    ],
+    "title": "Start the transfusion",
+    "do": "In the Action row of the new transfusion section, click the syringe icon.",
+    "tip": "There are three ways to start a transfusion: Begin Blood Transfusion, scan the product code, or the syringe icon. This trainer uses the syringe because it comes back at the end of class with titrated meds. If asked to link a line, choose Left Forearm and click Accept.",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "a21",
+    "rect": [
+     524,
+     208,
+     166,
+     14
+    ],
+    "title": "Override the scan",
+    "do": "Click the Override Reason dropdown and choose Emergency.",
+    "tip": "In the real world the nurse scans the patient and the blood product. The two red check marks near the top mean a dual sign-off is required. That is a question on the quiz. The Document for Another User option at the top right is for a nurse who is charting for someone else.",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": "Quiz: two red check marks mean dual sign-off is required."
+   },
+   {
+    "frame": "a22",
+    "rect": [
+     499,
+     264,
+     98,
+     14
+    ],
+    "title": "Enter the unit number and product code",
+    "do": "Click the Unit Number field and enter the unit number and product code from the blood product. The walkthrough used product code E1234V00 and expiration 12/31/30.",
+    "tip": "If a barcode will not scan in Epic, a nurse can read the numbers off the blood product and type them in. Scanning in training sets the time to the current time, so remember to set the time back to 0930.",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "a25",
+    "rect": [
+     616,
+     398,
+     98,
+     14
+    ],
+    "title": "Document blood at the hub",
+    "do": "Click Time Blood at the hub and enter 0930. The rate is 100 mL/hr and the volume infused is 0.",
+    "tip": "Blood at the hub means the blood is entering the patient's body. Vitals entered earlier are already associated with this flowsheet, so there is no double documenting.",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "a26",
+    "rect": [
+     640,
+     438,
+     18,
+     12
+    ],
+    "title": "Assess for a reaction",
+    "do": "Click No for Suspected Reaction.",
+    "tip": "If a learner clicks Yes, order sets open for caring for a patient with a reaction, such as ordering Benadryl. Raise this only when you are comfortable, because it tends to prompt more questions.",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "a26",
+    "rect": [
+     824,
+     585,
+     56,
+     14
+    ],
+    "title": "Accept",
+    "do": "Click Accept.",
+    "tip": "",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "a27",
+    "rect": [
+     793,
+     585,
+     48,
+     14
+    ],
+    "title": "Dual sign-off",
+    "do": "The second nurse scrolls to the bottom to verify the documentation, then clicks Sign Off.",
+    "tip": "The second nurse cannot use the same credentials as the first. In training, give learners your own credentials. After sign-off the status changes from Ordered to Transfusing.",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "a29",
+    "rect": [
+     756,
+     507,
+     13,
+     12
+    ],
+    "title": "Stop the transfusion",
+    "do": "One hour later (10:30), click the syringe icon in the Action row of the 1030 column and choose Stopped.",
+    "tip": "Insert a column for 1030 first. Tell learners that how often they take vitals during the transfusion is operational, and that is not something you decide.",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "a30",
+    "rect": [
+     481,
+     440,
+     52,
+     16
+    ],
+    "title": "Confirm the volume",
+    "do": "Review the Volume Calculator result of 100 mL and click Accept.",
+    "tip": "Epic has clinical calculators, and this volume calculator fills in the volume infused for the learner. It is one less thing to remember.",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "a31",
+    "rect": [
+     706,
+     578,
+     90,
+     14
+    ],
+    "title": "Accept and Complete",
+    "do": "Click Accept & Complete.",
+    "tip": "Use Accept & Complete only when the transfusion went smoothly and no one needs to add documentation. It removes the row automatically, so there is no right-click complete step. Plain Accept leaves the row so others can document what happened.",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": "Quiz: blood at the hub can be documented in the blood admin window or in the flowsheet row."
+   },
+   {
+    "frame": "a33",
+    "rect": [
+     168,
+     63,
+     38,
+     14
+    ],
+    "title": "Confirm in the Summary",
+    "do": "Click Summary, then look at I/O. The blood shows as 100 mL for anyone else to see.",
+    "tip": "",
+    "alts": [],
+    "kind": "click",
+    "after": "a34",
+    "quiz": ""
+   }
+  ]
+ },
+ {
+  "id": "override",
+  "title": "Override Pull",
+  "patient": "Molly Anjou",
+  "intro": "Link a medication pulled from the AccuDose cabinet by override to the order it was given under. Scan the patient first, which is already done in this scenario. Then stay on the All tab of the MAR.",
+  "steps": [
+   {
+    "frame": "b04",
+    "rect": [
+     137,
+     208,
+     950,
+     92
+    ],
+    "title": "Select the override pull",
+    "do": "On the MAR, make sure you are on the All tab. Single-click the diazepam (VALIUM) injection row marked EPIC, USER: cabinet override.",
+    "tip": "An override pull means someone took a med from the cabinet. It is linked to their Epic record and sits in the patient's chart as an audit trail of what was pulled and what happened to it. Learners moved around tabs during training, which is fine, but have them come back to All.",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "b09",
+    "rect": [
+     153,
+     329,
+     72,
+     11
+    ],
+    "title": "Open the link",
+    "do": "Click the blue Link to related order text at the bottom left of the row.",
+    "tip": "The hardest part of this scenario is having an order in the system to link to. Here a provider already placed the order. In the real world providers should place the order, not the nurse who pulled the med.",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "b05",
+    "rect": [
+     318,
+     204,
+     210,
+     18
+    ],
+    "title": "Select the override pull",
+    "do": "On the left, click New documentation at 12/28/26 10:51 under the diazepam override.",
+    "tip": "",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "b05",
+    "rect": [
+     584,
+     217,
+     90,
+     14
+    ],
+    "title": "Select the related order",
+    "do": "On the right, under Select Related Medication Order, click New documentation.",
+    "tip": "",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "b06",
+    "rect": [
+     702,
+     462,
+     52,
+     13
+    ],
+    "title": "Accept",
+    "do": "Click Accept.",
+    "tip": "",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "b10",
+    "rect": [
+     622,
+     286,
+     113,
+     16
+    ],
+    "title": "Document the administration",
+    "do": "Click the 10:51 Due cell and document what you did with the medication.",
+    "tip": "The pink override flag is gone and a normal administration can now be documented. The Benadryl pull has no order to link to, so no blue link appears and it looks like it was pulled but not given. A provider needs to place that order. Use the earlier Benadryl order example from training to explain it.",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   }
+  ]
+ },
+ {
+  "id": "infusion",
+  "title": "IV Infusions: Start, Stop and Restart",
+  "patient": "Carlos Anjou",
+  "intro": "Start, stop and restart IV infusions with accurate times. Epic wants a start and a stop for each bag so there is no overlap. Overlap leads to bad intake and output data. The plan in this scenario: dextrose 0900 to 0959, ceFAZolin (ANCEF) from 1000 to 1030, then restart the dextrose at 1031. Some units have pumps that do this automatically, but training does not.",
+  "steps": [
+   {
+    "frame": "a41",
+    "rect": [
+     622,
+     212,
+     113,
+     45
+    ],
+    "title": "Start the ceFAZolin bag",
+    "do": "Click the 10:00 slot on the ceFAZolin (ANCEF) row.",
+    "tip": "Before this, the dextrose was started at 0900 as a New Bag and stopped at 0959. Barcode unreadable, so override. The time defaults to the current time, so change it back to 0900. To stop the dextrose, choose the Stopped action and set 0959.",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "a42",
+    "rect": [
+     521,
+     211,
+     102,
+     14
+    ],
+    "title": "Choose the action and time",
+    "do": "Click Action and choose New Bag. Set the time to 10:00. When the administration warning appears, mark it clinically appropriate to continue, then click Accept.",
+    "tip": "The warning is a practice advisory (OPA). The patient just received the medication, so Epic is checking for an overdose. Acknowledging it means yes, I wish to continue. Reason used here: dose rescheduled, infuse over 30 minutes.",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "a43",
+    "rect": [
+     505,
+     338,
+     115,
+     30
+    ],
+    "title": "Restart the dextrose",
+    "do": "At 10:30, stop the ceFAZolin bag with the Stopped action at 10:30. Then click the stopped dextrose bag to restart it.",
+    "tip": "This is not a new bag. It is the same bag restarted. The dextrose then runs in the system until the patient is clinically ready to stop it.",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "a44",
+    "rect": [
+     996,
+     581,
+     46,
+     14
+    ],
+    "title": "Accept the restart",
+    "do": "Check the action is Restarted, the time is 10:31, then click Accept.",
+    "tip": "",
+    "alts": [],
+    "kind": "click",
+    "after": "a45",
+    "quiz": ""
+   }
+  ]
+ },
+ {
+  "id": "titrated",
+  "title": "Titrated Medication",
+  "patient": "Carlos Anjou",
+  "intro": "Document a titrated medication with a start, a modify and a stop. The order is dopamine (INTROPIN) 400 mg in 250 mL. Begin at 5 mcg/kg/min, titrate by 2 mcg/kg/min every 15 minutes until systolic BP is above 100. The trainer uses easy times: start at 10:00, modify at 10:15, stop at 10:30.",
+  "steps": [
+   {
+    "frame": "a47",
+    "rect": [
+     520,
+     269,
+     36,
+     14
+    ],
+    "title": "Enter the dose",
+    "do": "Click Dose and enter 5 mcg/min. The rate calculates automatically.",
+    "tip": "Titrated meds carry a warning for verification from the pharmacy. Learners already know how to message the pharmacy, so click Continue and move on. Then link to a line (antecubital here). Set the time back to 10:00 if it defaulted to the current time.",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "a47",
+    "rect": [
+     708,
+     448,
+     20,
+     14
+    ],
+    "title": "Perform the timeout",
+    "do": "Click the magnifying glass for Med Infusion Time Out Performed and choose Initial setup.",
+    "tip": "Timeout options: Initial setup, New infusion, Change in drug concentration, or Pump change. The infusion med field after it is for critical care, and the instructors told the training team not to teach it, so leave it alone.",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "a49",
+    "rect": [
+     884,
+     186,
+     42,
+     10
+    ],
+    "title": "Pick the timeout type",
+    "do": "In Flowsheets, open I/O and find Med Infusion Time Out Performed. In the right panel, click Initial setup.",
+    "tip": "The options are Initial setup, Patient with new infusion, Change in drug concentration, and IV pump change. A timeout needs a cosign from another nurse, who opens the row dropdown and clicks Co-sign. You cannot cosign your own work. Next, insert a column 15 minutes later (10:15).",
+    "alts": [],
+    "kind": "click",
+    "after": null,
+    "quiz": ""
+   },
+   {
+    "frame": "a50",
+    "rect": [
+     620,
+     507,
+     138,
+     12
+    ],
+    "title": "Change the dose",
+    "do": "In the 10:15 column, change the dose to 7 mcg/kg/min. The rate updates to 22 mL/hr.",
+    "tip": "This is not a timeout, and a cosign is not needed. A rate change is not a change in drug concentration, because the concentration is still 1.6 mg/mL. Learners often confuse the two. You can also use the syringe icon in the MAR and choose Rate/Dose Change. At 10:30 the BP goal is met, so stop it with the syringe and Stopped, again with no timeout and no cosign.",
+    "alts": [],
+    "kind": "click",
+    "after": "a50",
+    "quiz": "Quiz: what you do in flowsheets shows in the MAR, and the reverse."
+   }
+  ]
+ }
+];
+var W=1116,H=600,PAD=6;
+var cur={s:0,i:0,miss:0,guided:true,done:{}};
+var $=function(q){return document.querySelector(q)};
+function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function tabs(){
+ $("#tabs").innerHTML=S.map(function(s,k){return '<button class="tab" data-k="'+k+'" aria-pressed="'+(k===cur.s)+'">'+esc(s.title)+(cur.done[k]?'<span class="ck" aria-label="completed">&#10003;</span>':'')+'</button>'}).join("");
+}
+function intro(){
+ var s=S[cur.s];
+ $("#hot").innerHTML="";
+ $("#shot").src="frames/"+s.steps[0].frame+".jpg";
+ $("#ov").innerHTML='<div class="overlay"><span class="pt">Patient: '+esc(s.patient)+' (training)</span><h2>'+esc(s.title)+'</h2><p>'+esc(s.intro)+'</p><p>'+s.steps.length+' steps. Click the highlighted spot on each screen, just as you would in Epic.</p><button class="btn" id="go">Start</button></div>';
+ $("#go").onclick=function(){$("#ov").innerHTML="";cur.i=0;render()};
+ $("#panel").innerHTML='<span class="badge">Scenario '+(cur.s+1)+' of '+S.length+'</span><h2>'+esc(s.title)+'</h2><p class="do">Read the overview on the screen, then press Start.</p>'+modeHtml();
+ bindMode();$("#stepno").textContent="Ready";$("#pbar").style.width="0";$("#pct").textContent="";
+}
+function modeHtml(){return '<label class="mode"><input type="checkbox" id="guided" '+(cur.guided?'checked':'')+'> Show me where to click</label>'}
+function bindMode(){var g=$("#guided");if(g)g.onchange=function(){cur.guided=g.checked;if($("#hot")&&$("#ov").innerHTML==="")drawHot()}}
+function step(){return S[cur.s].steps[cur.i]}
+function drawHot(){
+ var t=step(),show=cur.guided||cur.miss>=2;
+ $("#hot").innerHTML=show?hotHtml(t.rect):"";
+}
+function hotHtml(r){return '<div class="hot" style="left:'+(r[0]-3)/W*100+'%;top:'+(r[1]-3)/H*100+'%;width:'+(r[2]+6)/W*100+'%;height:'+(r[3]+6)/H*100+'%"></div>'}
+function render(fb,cls){
+ var s=S[cur.s],t=step(),n=s.steps.length;
+ $("#shot").src="frames/"+t.frame+".jpg";
+ $("#shot").alt="Epic screen for step "+(cur.i+1)+": "+t.title;
+ drawHot();
+ $("#panel").innerHTML='<span class="badge">'+esc(s.title)+' | Step '+(cur.i+1)+' of '+n+'</span><h2>'+esc(t.title)+'</h2><p class="do">'+esc(t.do)+'</p>'+
+ (t.tip?'<div class="tip"><b>Trainer tip</b>'+esc(t.tip)+'</div>':'')+(t.quiz?'<div class="quiz">'+esc(t.quiz)+'</div>':'')+
+ '<div class="fb '+(cls||'')+'" id="fb">'+(fb||(t.kind==="dbl"?"Double-click the highlighted spot.":"Click the right spot on the screen."))+'</div>'+
+ modeHtml()+'<div class="row"><button class="btn ghost" id="hint">Show hint</button><button class="btn ghost" id="doit">Do it for me</button>'+(cur.i>0?'<button class="btn ghost" id="back">Back</button>':'')+'</div>';
+ bindMode();
+ $("#hint").onclick=function(){cur.miss=Math.max(cur.miss,2);drawHot();$("#fb").textContent="The highlighted area is the target.";};
+ $("#doit").onclick=function(){advance()};
+ var b=$("#back");if(b)b.onclick=function(){cur.i--;cur.miss=0;render()};
+ $("#stepno").textContent="Step "+(cur.i+1)+" of "+n;
+ $("#pbar").style.width=(cur.i/n*100)+"%";$("#pct").textContent=Math.round(cur.i/n*100)+"%";
+}
+function inRect(x,y,r){return x>=r[0]-PAD&&x<=r[0]+r[2]+PAD&&y>=r[1]-PAD&&y<=r[1]+r[3]+PAD}
+function ripple(px,py,ok){var d=document.createElement("div");d.className="ripple "+(ok?"ok":"bad");d.style.left=px/W*100+"%";d.style.top=py/H*100+"%";$("#stage").appendChild(d);setTimeout(function(){d.remove()},650)}
+function pos(e){var r=$("#shot").getBoundingClientRect();return[(e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H]}
+var locked=false;
+function hit(e,isDbl){
+ if($("#ov").innerHTML!==""||locked)return;
+ var t=step(),p=pos(e),rs=[t.rect].concat(t.alts||[]),ok=rs.some(function(r){return inRect(p[0],p[1],r)});
+ if(!ok){if(!isDbl){cur.miss++;ripple(p[0],p[1],false);drawHot();$("#fb").className="fb bad";$("#fb").textContent=cur.miss>=2?"Not quite. The target is now highlighted.":"Not quite. Re-read the instruction and try again.";}return}
+ if(t.kind==="dbl"&&!isDbl){ripple(p[0],p[1],true);$("#fb").className="fb";$("#fb").textContent="Good spot. This one needs a double-click.";return}
+ ripple(p[0],p[1],true);$("#fb").className="fb ok";$("#fb").textContent="Correct.";
+ locked=true;setTimeout(function(){locked=false;advance()},550);
+}
+function advance(){
+ var s=S[cur.s],t=step(),n=s.steps.length;
+ if(cur.i<n-1){cur.i++;cur.miss=0;render();return}
+ cur.done[cur.s]=true;tabs();
+ var fr=t.after||t.frame;$("#shot").src="frames/"+fr+".jpg";$("#hot").innerHTML="";
+ var next=cur.s<S.length-1;
+ $("#ov").innerHTML='<div class="overlay"><span class="pt">Scenario complete</span><h2>'+esc(s.title)+'</h2><p>You finished all '+n+' steps.</p>'+(next?'<button class="btn" id="nx">Next scenario: '+esc(S[cur.s+1].title)+'</button>':'<p>That is all four scenarios.</p>')+'<button class="btn ghost" id="rs">Repeat this scenario</button></div>';
+ $("#pbar").style.width="100%";$("#pct").textContent="100%";$("#stepno").textContent="Done";
+ $("#panel").innerHTML='<span class="badge">Complete</span><h2>'+esc(s.title)+'</h2><p class="do">Pick another scenario from the top bar, or repeat this one.</p>'+modeHtml();bindMode();
+ if(next)$("#nx").onclick=function(){cur.s++;cur.i=0;cur.miss=0;tabs();intro()};
+ $("#rs").onclick=function(){cur.i=0;cur.miss=0;intro()};
+}
+$("#stage").addEventListener("click",function(e){hit(e,e.detail>=2)});
+
+$("#tabs").addEventListener("click",function(e){var b=e.target.closest(".tab");if(!b)return;cur.s=+b.dataset.k;cur.i=0;cur.miss=0;tabs();intro()});
+tabs();intro();
+</script></body></html>
